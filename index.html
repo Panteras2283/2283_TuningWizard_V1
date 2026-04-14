@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FRC Tuning Wizard</title>
+  <link rel="stylesheet" href="css/style.css">
+
+  <!--
+    Chart.js — required for real-time visualization.
+
+    FOR COMPETITION USE (no internet): Download chart.min.js from
+    https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js
+    and replace the CDN line below with:
+    <script src="js/chart.min.js"></script>
+  -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+
+<body>
+<div id="app">
+
+  <!-- ── Header ──────────────────────────────────────────────────────── -->
+  <header id="header">
+    <div class="header-logo">
+      <span class="header-logo-icon">🤖</span>
+      <div>
+        <div>FRC Tuning Wizard</div>
+        <div class="header-logo-sub">PID · Motion Magic · Smart Motion</div>
+      </div>
+    </div>
+
+    <!-- Live telemetry values -->
+    <div class="header-live">
+      <div class="header-live-item">
+        <span class="header-live-label" style="color:var(--chart-setpoint)">Setpt</span>
+        <span class="header-live-value" id="live-sp">—</span>
+      </div>
+      <div class="header-live-item">
+        <span class="header-live-label" style="color:var(--chart-measurement)">Meas</span>
+        <span class="header-live-value" id="live-meas">—</span>
+      </div>
+      <div class="header-live-item">
+        <span class="header-live-label" style="color:var(--chart-output)">Output</span>
+        <span class="header-live-value" id="live-out">—</span>
+      </div>
+      <div class="header-live-item">
+        <span class="header-live-label" style="color:var(--chart-error)">Error</span>
+        <span class="header-live-value" id="live-err">—</span>
+      </div>
+    </div>
+
+    <div class="header-spacer"></div>
+
+    <!-- Connection badge -->
+    <div class="conn-status">
+      <div id="header-ripple"></div>
+      <span class="status-dot" id="header-conn-dot"></span>
+      <span id="header-conn-label">Disconnected</span>
+    </div>
+  </header>
+
+  <!-- ── Wizard panel ─────────────────────────────────────────────────── -->
+  <div id="wizard-panel">
+    <!-- Step navigation sidebar -->
+    <nav id="step-nav" aria-label="Wizard steps"></nav>
+
+    <!-- Active step content -->
+    <div id="step-panel" role="main"></div>
+
+    <!-- Prev / Next navigation -->
+    <div id="wizard-nav-bar">
+      <button id="btn-prev" class="btn btn-secondary">← Back</button>
+      <span id="step-indicator" class="muted"></span>
+      <button id="btn-next" class="btn btn-primary">Next →</button>
+    </div>
+  </div>
+
+  <!-- ── Charts panel ──────────────────────────────────────────────────── -->
+  <div id="charts-panel">
+
+    <!-- Main chart: Setpoint + Measurement -->
+    <div>
+      <div class="chart-header">
+        <span class="chart-title">Position / Velocity</span>
+        <span style="color:var(--chart-setpoint)">■ Setpoint</span>
+        <span style="color:var(--chart-measurement)">■ Measurement</span>
+        <div class="header-spacer"></div>
+        <div class="chart-controls">
+          <span class="muted">Window:</span>
+          <button data-window="5">5s</button>
+          <button data-window="10" class="active">10s</button>
+          <button data-window="30">30s</button>
+        </div>
+      </div>
+      <div class="chart-wrap" style="height: calc(50vh - 80px)">
+        <canvas id="mainChart"></canvas>
+        <!-- Shown when Chart.js fails to load -->
+        <div id="chart-fallback">
+          <p>⚠️ Chart.js not loaded.</p>
+          <p>Download <code>chart.min.js</code> from jsdelivr.net and place it in <code>js/</code> for offline use.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sub chart: Output + Error -->
+    <div>
+      <div class="chart-header">
+        <span class="chart-title">Motor Output &amp; Error</span>
+        <span style="color:var(--chart-output)">■ Output (−1…1)</span>
+        <span style="color:var(--chart-error)">- - Error</span>
+      </div>
+      <div class="chart-wrap" style="height: calc(50vh - 140px); min-height: 100px;">
+        <canvas id="subChart"></canvas>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ── Status bar ────────────────────────────────────────────────────── -->
+  <footer id="status-bar">
+    <span id="status-step">Step 1/9</span>
+    <span class="status-sep">|</span>
+    <span id="status-controller">No controller selected</span>
+    <span class="status-sep">|</span>
+    <span id="status-nt">NT4 disconnected</span>
+    <span class="header-spacer"></span>
+    <span>FRC Tuning Wizard — Team 2283 🔧</span>
+  </footer>
+
+</div><!-- #app -->
+
+<!-- Toast notification -->
+<div id="toast" class="toast" role="alert" aria-live="polite"></div>
+
+<!-- ── Scripts ── load order matters ─────────────────────────────────────── -->
+<script src="js/msgpack.js"></script>
+<script src="js/nt4.js"></script>
+<script src="js/state.js"></script>
+<script src="js/controllers.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/wizard.js"></script>
+<script src="js/app.js"></script>
+
+<script>
+  // ── Status bar updater ─────────────────────────────────────────────────
+  (function() {
+    function updateStatus() {
+      const stepEl  = document.getElementById('status-step');
+      const ctrlEl  = document.getElementById('status-controller');
+      const ntEl    = document.getElementById('status-nt');
+      const stepInd = document.getElementById('step-indicator');
+
+      if (stepEl)  stepEl.textContent  = `Step ${AppState.currentStep + 1}/9`;
+      if (stepInd) stepInd.textContent = `${AppState.currentStep + 1} / 9`;
+      if (ctrlEl) {
+        const c = Controllers[AppState.controllerType];
+        ctrlEl.textContent = c ? `${c.label} · ${AppState.controlMode || '—'}` : 'No controller selected';
+      }
+      if (ntEl) {
+        ntEl.textContent = AppState.connected
+          ? `NT4 connected · ${AppState.robotIp}`
+          : 'NT4 disconnected';
+      }
+    }
+
+    AppState.on('connected',    updateStatus);
+    AppState.on('disconnected', updateStatus);
+    AppState.on('stepChange',   updateStatus);
+
+    // Poll every 2s for step changes (step emits aren't wired yet)
+    setInterval(updateStatus, 2000);
+    updateStatus();
+  })();
+</script>
+
+</body>
+</html>
